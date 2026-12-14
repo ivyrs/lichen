@@ -89,6 +89,46 @@
         };
     in
     {
+      nixosModules.default = import ./nix/module.nix {
+        packageFor = pkgs: self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      };
+
+      # `nix run .#vm`, or build `nixosConfigurations.vm-<system>` directly.
+      nixosConfigurations = lib.genAttrs' systems (
+        system:
+        lib.nameValuePair "vm-${system}" (
+          lib.nixosSystem {
+            modules = [
+              self.nixosModules.default
+              ./nix/vm.nix
+              { nixpkgs.hostPlatform = system; }
+            ];
+          }
+        )
+      );
+
+      apps = forAllSystems (system: {
+        vm = {
+          type = "app";
+          program = "${self.nixosConfigurations."vm-${system}".config.system.build.vm}/bin/run-lichen-vm-vm";
+          meta.description = "A throwaway NixOS VM with lichen under greetd";
+        };
+      });
+
+      checks = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          package = self.packages.${system}.default;
+          vm-login = import ./nix/test.nix {
+            inherit pkgs;
+            module = self.nixosModules.default;
+          };
+        }
+      );
+
       packages = forAllSystems (
         system:
         let
