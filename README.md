@@ -58,8 +58,10 @@ the VM:
 nix run .#vm
 ```
 
-Log in as `lichen`, password `lichen`. The VM has niri and a plain
-terminal session; it renders in software, so niri is slow there.
+The user `lichen` is filled in; the password is `lichen`. Logging in opens
+a terminal (foot in cage). The VM has no GPU acceleration, so its only
+renderer is a software one. niri won't use a software renderer: it is in
+the session list (F2), but it shows a black screen in the VM.
 
 ## Building
 

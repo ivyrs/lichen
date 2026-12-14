@@ -1,5 +1,5 @@
 # A throwaway machine for trying lichen under real greetd, PAM and cage:
-# `nix run .#vm`. Log in as `lichen` with the password `lichen`.
+# `nix run .#vm`. The user `lichen` is filled in; the password is `lichen`.
 {
   lib,
   pkgs,
@@ -26,9 +26,14 @@ in
 
   programs.lichen = {
     enable = true;
-    settings.login.session = "niri";
+    settings.login = {
+      user = "lichen";
+      # The VM renders in software, which niri refuses; foot in cage copes.
+      session = "terminal";
+    };
   };
 
+  # Selectable with F2, but it only draws with a virgl GPU (see README).
   programs.niri.enable = true;
   services.displayManager.sessionPackages = [ terminal ];
   environment.systemPackages = [ pkgs.foot ];
