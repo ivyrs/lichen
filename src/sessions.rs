@@ -206,14 +206,14 @@ pub fn split_exec(exec: &str) -> Option<Vec<String>> {
                     started = false;
                 }
             }
-            '%' if !quoted => match chars.next()? {
-                '%' => {
+            '%' if !quoted => {
+                // `%%` is a literal `%`; any other field code expands to
+                // nothing, since a session takes no files or URLs.
+                if chars.next()? == '%' {
                     current.push('%');
                     started = true;
                 }
-                // A field code; whatever it would expand to is empty here.
-                _ => {}
-            },
+            }
             _ => {
                 current.push(c);
                 started = true;
@@ -270,13 +270,25 @@ mod tests {
 
     #[test]
     fn skips_hidden_and_broken_entries() {
-        assert_eq!(session("a", "[Desktop Entry]\nName=A\nExec=a\nHidden=true\n"), None);
-        assert_eq!(session("a", "[Desktop Entry]\nName=A\nExec=a\nNoDisplay=true\n"), None);
+        assert_eq!(
+            session("a", "[Desktop Entry]\nName=A\nExec=a\nHidden=true\n"),
+            None
+        );
+        assert_eq!(
+            session("a", "[Desktop Entry]\nName=A\nExec=a\nNoDisplay=true\n"),
+            None
+        );
         assert_eq!(session("a", "[Desktop Entry]\nName=A\n"), None);
         assert_eq!(session("a", "[Desktop Entry]\nName=A\nExec=\"a\n"), None);
-        assert_eq!(session("a", "[Desktop Entry]\nName=A\nExec=a\nType=Link\n"), None);
         assert_eq!(
-            session("a", "[Desktop Entry]\nExec=a\nTryExec=/nonexistent/lichen/a\n"),
+            session("a", "[Desktop Entry]\nName=A\nExec=a\nType=Link\n"),
+            None
+        );
+        assert_eq!(
+            session(
+                "a",
+                "[Desktop Entry]\nExec=a\nTryExec=/nonexistent/lichen/a\n"
+            ),
             None
         );
     }
@@ -291,7 +303,10 @@ mod tests {
         let text = "# comment\n[Desktop Action x]\nExec=wrong\n[Desktop Entry]\n\
                     # Exec=commented\nExec=right\n[Other]\nName=Wrong\n";
         let entry = session("right", text);
-        assert_eq!(entry.as_ref().map(|s| s.exec.clone()), Some(vec!["right".to_owned()]));
+        assert_eq!(
+            entry.as_ref().map(|s| s.exec.clone()),
+            Some(vec!["right".to_owned()])
+        );
         // No Name: the id stands in.
         assert_eq!(entry.map(|s| s.name), Some("right".to_owned()));
     }
@@ -326,7 +341,10 @@ mod tests {
     #[test]
     fn quotes_for_the_shell() {
         assert_eq!(shell_quote("niri-session"), "niri-session");
-        assert_eq!(shell_quote("/nix/store/x-niri/bin/niri"), "/nix/store/x-niri/bin/niri");
+        assert_eq!(
+            shell_quote("/nix/store/x-niri/bin/niri"),
+            "/nix/store/x-niri/bin/niri"
+        );
         assert_eq!(shell_quote("My Session"), "'My Session'");
         assert_eq!(shell_quote("it's"), r"'it'\''s'");
         assert_eq!(shell_quote("$HOME"), "'$HOME'");
@@ -356,7 +374,11 @@ mod tests {
             desktop_names: Vec::new(),
             ..sway
         };
-        assert!(bare.launch().1.contains(&"XDG_CURRENT_DESKTOP=sway".to_owned()));
+        assert!(
+            bare.launch()
+                .1
+                .contains(&"XDG_CURRENT_DESKTOP=sway".to_owned())
+        );
     }
 
     #[test]
@@ -367,12 +389,27 @@ mod tests {
         fs::create_dir_all(&first)?;
         fs::create_dir_all(&second)?;
 
-        fs::write(first.join("niri.desktop"), "[Desktop Entry]\nName=Niri\nExec=niri-session\n")?;
-        fs::write(first.join("gone.desktop"), "[Desktop Entry]\nName=Gone\nExec=x\nHidden=true\n")?;
+        fs::write(
+            first.join("niri.desktop"),
+            "[Desktop Entry]\nName=Niri\nExec=niri-session\n",
+        )?;
+        fs::write(
+            first.join("gone.desktop"),
+            "[Desktop Entry]\nName=Gone\nExec=x\nHidden=true\n",
+        )?;
         fs::write(first.join("notes.txt"), "not a session")?;
-        fs::write(second.join("niri.desktop"), "[Desktop Entry]\nName=Shadowed\nExec=old\n")?;
-        fs::write(second.join("gone.desktop"), "[Desktop Entry]\nName=Gone\nExec=x\n")?;
-        fs::write(second.join("cage.desktop"), "[Desktop Entry]\nName=cage\nExec=cage foot\n")?;
+        fs::write(
+            second.join("niri.desktop"),
+            "[Desktop Entry]\nName=Shadowed\nExec=old\n",
+        )?;
+        fs::write(
+            second.join("gone.desktop"),
+            "[Desktop Entry]\nName=Gone\nExec=x\n",
+        )?;
+        fs::write(
+            second.join("cage.desktop"),
+            "[Desktop Entry]\nName=cage\nExec=cage foot\n",
+        )?;
 
         let sessions = discover(&[first, root.join("missing"), second]);
         let names: Vec<_> = sessions.iter().map(|s| s.name.as_str()).collect();

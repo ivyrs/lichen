@@ -50,6 +50,6 @@ mod tests {
 
     #[test]
     fn hostname_is_never_empty() {
-        assert!(!hostname().is_empty());
+        assert_ne!(hostname(), "");
     }
 }

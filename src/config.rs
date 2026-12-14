@@ -284,7 +284,9 @@ mod tests {
         assert_eq!(config.login.session.as_deref(), Some("niri"));
         assert_eq!(
             config.sessions.directories,
-            [PathBuf::from("/run/current-system/sw/share/wayland-sessions")]
+            [PathBuf::from(
+                "/run/current-system/sw/share/wayland-sessions"
+            )]
         );
         assert_eq!(config.wallpaper.source, Source::Blobs);
         assert_eq!(config.wallpaper.palette, Palette::Ramp);

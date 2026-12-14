@@ -105,14 +105,14 @@ pub struct Message {
 }
 
 impl Message {
-    fn info(text: impl Into<String>) -> Self {
+    pub fn info(text: impl Into<String>) -> Self {
         Self {
             tone: Tone::Info,
             text: text.into(),
         }
     }
 
-    fn error(text: impl Into<String>) -> Self {
+    pub fn error(text: impl Into<String>) -> Self {
         Self {
             tone: Tone::Error,
             text: text.into(),
@@ -190,11 +190,6 @@ impl Conversation {
         &self.state
     }
 
-    /// Whom the current (or last) login is for.
-    pub fn username(&self) -> &str {
-        &self.username
-    }
-
     /// Feedback since the user last started or answered, oldest first.
     pub fn messages(&self) -> &[Message] {
         &self.messages
@@ -223,7 +218,7 @@ impl Conversation {
         if username.is_empty() {
             return None;
         }
-        self.username = username.to_owned();
+        username.clone_into(&mut self.username);
         self.messages.clear();
         self.abandoned = false;
         self.state = State::Waiting(Pending::Create);
@@ -264,9 +259,9 @@ impl Conversation {
                 Some(Request::CancelSession)
             }
             // A started session cannot be called back.
-            State::Waiting(Pending::Cancel { .. } | Pending::Start) | State::Idle | State::Started => {
-                None
-            }
+            State::Waiting(Pending::Cancel { .. } | Pending::Start)
+            | State::Idle
+            | State::Started => None,
             State::Waiting(_) => {
                 self.abandoned = true;
                 None
@@ -324,11 +319,12 @@ impl Conversation {
                 AuthMessageType::Info | AuthMessageType::Error => {
                     let text = auth_message.trim().to_owned();
                     if !text.is_empty() {
-                        self.messages.push(if matches!(auth_message_type, AuthMessageType::Info) {
-                            Message::info(text)
-                        } else {
-                            Message::error(text)
-                        });
+                        self.messages
+                            .push(if matches!(auth_message_type, AuthMessageType::Info) {
+                                Message::info(text)
+                            } else {
+                                Message::error(text)
+                            });
                     }
                     self.state = State::Waiting(Pending::Acknowledge);
                     Next::Send(Request::PostAuthMessageResponse { response: None })

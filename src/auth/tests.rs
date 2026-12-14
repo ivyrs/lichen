@@ -1,6 +1,6 @@
 use super::*;
 
-/// greetd_ipc's types have no `PartialEq`, so compare what they print.
+/// `greetd_ipc`'s types have no `PartialEq`, so compare what they print.
 macro_rules! same {
     ($actual:expr, $expected:expr $(,)?) => {
         assert_eq!(format!("{:?}", $actual), format!("{:?}", $expected))
@@ -45,7 +45,6 @@ fn begins_with_create_session() {
     same!(conversation.state(), &State::Idle);
     same!(conversation.begin("  ivy "), Some(create("ivy")));
     same!(conversation.state(), &State::Waiting(Pending::Create));
-    same!(conversation.username(), "ivy");
     assert!(conversation.is_busy());
 }
 
@@ -57,7 +56,6 @@ fn will_not_begin_without_a_name_or_while_busy() {
 
     conversation.begin("ivy");
     assert!(conversation.begin("other").is_none());
-    same!(conversation.username(), "ivy");
 }
 
 #[test]
@@ -125,19 +123,19 @@ fn wrong_answer_cancels_and_asks_again() {
         conversation.state(),
         &State::Waiting(Pending::Cancel { retry: true })
     );
-    same!(conversation.handle(Response::Success), Next::Send(create("ivy")));
+    same!(
+        conversation.handle(Response::Success),
+        Next::Send(create("ivy"))
+    );
     same!(
         conversation.handle(ask(AuthMessageType::Secret, "Password:")),
         Next::Wait
     );
     assert!(conversation.question().is_some());
     // The failure stays on screen until the next answer.
-    same!(
-        conversation.messages(),
-        [Message::error("Login incorrect")]
-    );
+    same!(conversation.messages(), [Message::error("Login incorrect")]);
     conversation.answer(secret("right"));
-    assert!(conversation.messages().is_empty());
+    assert_eq!(conversation.messages(), []);
 }
 
 #[test]
@@ -151,7 +149,10 @@ fn other_errors_end_the_login() {
     // A failure to even start never loops back into another attempt.
     same!(conversation.handle(Response::Success), Next::Wait);
     same!(conversation.state(), &State::Idle);
-    same!(conversation.messages(), [Message::error("unable to get user")]);
+    same!(
+        conversation.messages(),
+        [Message::error("unable to get user")]
+    );
 }
 
 #[test]
@@ -193,7 +194,7 @@ fn empty_info_messages_are_not_shown() {
     let mut conversation = Conversation::new();
     conversation.begin("ivy");
     conversation.handle(ask(AuthMessageType::Info, " "));
-    assert!(conversation.messages().is_empty());
+    assert_eq!(conversation.messages(), []);
 }
 
 #[test]
@@ -273,7 +274,6 @@ fn out_of_turn_calls_do_nothing() {
 fn begin_replaces_a_login_waiting_for_an_answer() {
     let mut conversation = asked();
     same!(conversation.begin("other"), Some(create("other")));
-    same!(conversation.username(), "other");
 }
 
 #[test]
@@ -318,7 +318,9 @@ mod simulated {
         backend: &mut Simulated,
         user: &str,
     ) -> Result<Next, TransportError> {
-        let request = conversation.begin(user).ok_or(TransportError("busy".into()))?;
+        let request = conversation
+            .begin(user)
+            .ok_or(TransportError("busy".into()))?;
         exchange(conversation, backend, request)
     }
 
@@ -338,12 +340,18 @@ mod simulated {
         let (mut conversation, mut backend) = (Conversation::new(), backend());
         same!(begin(&mut conversation, &mut backend, "ivy")?, Next::Wait);
         same!(conversation.question().map(|q| q.secret), Some(true));
-        same!(answer(&mut conversation, &mut backend, PASSWORD)?, Next::Launch);
+        same!(
+            answer(&mut conversation, &mut backend, PASSWORD)?,
+            Next::Launch
+        );
 
         let request = conversation
             .start(vec!["niri-session".into()], vec!["A=b".into()])
             .ok_or(TransportError("not logged in".into()))?;
-        same!(exchange(&mut conversation, &mut backend, request)?, Next::Exit);
+        same!(
+            exchange(&mut conversation, &mut backend, request)?,
+            Next::Exit
+        );
         same!(
             backend.started,
             Some((vec!["niri-session".to_owned()], vec!["A=b".to_owned()]))
@@ -358,7 +366,10 @@ mod simulated {
         same!(answer(&mut conversation, &mut backend, "nope")?, Next::Wait);
         assert!(conversation.question().is_some());
         same!(conversation.messages(), [Message::error("Login incorrect")]);
-        same!(answer(&mut conversation, &mut backend, PASSWORD)?, Next::Launch);
+        same!(
+            answer(&mut conversation, &mut backend, PASSWORD)?,
+            Next::Launch
+        );
         Ok(())
     }
 
@@ -387,7 +398,10 @@ mod simulated {
         let (mut conversation, mut backend) = (Conversation::new(), backend());
         begin(&mut conversation, &mut backend, "otp")?;
         answer(&mut conversation, &mut backend, PASSWORD)?;
-        same!(answer(&mut conversation, &mut backend, "000000")?, Next::Wait);
+        same!(
+            answer(&mut conversation, &mut backend, "000000")?,
+            Next::Wait
+        );
         same!(conversation.question().map(|q| q.secret), Some(true));
         same!(conversation.messages(), [Message::error("Login incorrect")]);
         Ok(())
@@ -397,7 +411,10 @@ mod simulated {
     fn account_errors_end_the_login() -> Result<(), TransportError> {
         let (mut conversation, mut backend) = (Conversation::new(), backend());
         begin(&mut conversation, &mut backend, "expired")?;
-        same!(answer(&mut conversation, &mut backend, PASSWORD)?, Next::Wait);
+        same!(
+            answer(&mut conversation, &mut backend, PASSWORD)?,
+            Next::Wait
+        );
         same!(conversation.state(), &State::Idle);
         same!(
             conversation.messages(),
@@ -416,7 +433,10 @@ mod simulated {
         let request = conversation
             .cancel()
             .ok_or(TransportError("nothing to cancel".into()))?;
-        same!(exchange(&mut conversation, &mut backend, request)?, Next::Wait);
+        same!(
+            exchange(&mut conversation, &mut backend, request)?,
+            Next::Wait
+        );
         same!(conversation.state(), &State::Idle);
         // Answering now is an error from the backend too.
         assert!(matches!(

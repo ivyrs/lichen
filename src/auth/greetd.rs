@@ -26,9 +26,11 @@ impl Transport for Greetd {
     fn roundtrip(&mut self, request: &Request) -> Result<Response, TransportError> {
         let stream = match &mut self.stream {
             Some(stream) => stream,
-            None => self.stream.insert(UnixStream::connect(&self.path).map_err(|error| {
-                TransportError(format!("connecting to {}: {error}", self.path.display()))
-            })?),
+            None => self
+                .stream
+                .insert(UnixStream::connect(&self.path).map_err(|error| {
+                    TransportError(format!("connecting to {}: {error}", self.path.display()))
+                })?),
         };
 
         let result = request
